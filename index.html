@@ -367,15 +367,30 @@
                 
                 visualize();
                 
-                // Use a supported mimeType
-                const options = { mimeType: 'audio/webm;codecs=opus' };
-                if (!MediaRecorder.isTypeSupported(options.mimeType)) {
-                    console.warn('audio/webm;codecs=opus not supported, trying audio/ogg');
-                    options.mimeType = 'audio/ogg;codecs=opus';
-                    if (!MediaRecorder.isTypeSupported(options.mimeType)) {
-                        console.warn('audio/ogg;codecs=opus not supported, using default');
-                        options.mimeType = '';
+                // Determine the best supported mimeType for this environment
+                // (VS Code's embedded browser may not support all Opus variants)
+                const mimeTypeCandidates = [
+                    'audio/webm;codecs=opus',
+                    'audio/ogg;codecs=opus',
+                    'audio/webm',
+                    'audio/ogg',
+                    'audio/mp4',
+                    ''
+                ];
+                const options = { mimeType: '' };
+                for (const candidate of mimeTypeCandidates) {
+                    if (candidate === '' || MediaRecorder.isTypeSupported(candidate)) {
+                        options.mimeType = candidate;
+                        if (candidate) {
+                            console.info(`Using mimeType: ${candidate}`);
+                            updateStatus(`Recording in progress... (codec: ${candidate})`);
+                        } else {
+                            console.warn('No preferred mimeType supported; using browser default');
+                            updateStatus('Recording in progress... (default codec)');
+                        }
+                        break;
                     }
+                    console.warn(`${candidate} not supported, trying next option`);
                 }
                 mediaRecorder = new MediaRecorder(audioStream, options);
                 
@@ -402,7 +417,6 @@
                 isRecording = true;
                 recordBtn.textContent = 'Stop Recording';
                 recordBtn.classList.add('recording');
-                updateStatus('Recording in progress...');
             } catch (error) {
                 console.error('Error starting recording:', error);
                 updateStatus('Error accessing microphone: ' + error.message);
